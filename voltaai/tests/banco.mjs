@@ -44,5 +44,9 @@ r=await as("service_role",null,`insert into subscriptions(user_id,status,current
 r=await cli(A,"a",31,31); ok("assinatura vencida nao libera",!!r.err,r);
 await as("service_role",null,`update subscriptions set current_period_end=current_date+30`);
 r=await cli(A,"a",31,31); ok("assinante passa de 30",!r.err,r);
-try{ await db.exec(`delete from auth.users where id='${A}'`); const q=await db.query(`select (select count(*) from clients where user_id='${A}')+(select count(*) from visits where user_id='${A}')+(select count(*) from services where user_id='${A}') as n`); ok("excluir conta apaga tudo",Number(q.rows[0].n)===0,q.rows);}catch(e){ok("excluir conta apaga tudo",false,e.message)}
+r=await as("anon",null,"select public.delete_account()"); ok("anonimo nao exclui conta",!!r.err,r);
+r=await as("authenticated",null,"select private.delete_account()"); ok("sem identidade nao exclui conta",/sem login/.test(r.err??""),r);
+try{ const x=await as("authenticated",A,"select public.delete_account()"); if(x.err) throw Error(x.err);
+  const o=await db.query("select id from auth.users"); ok("excluir conta so apaga a propria",o.rows.length===1&&o.rows[0].id===B,o.rows);
+  const cb=await db.query(`select count(*) n from clients where user_id='${B}'`); ok("dados de B continuam",Number(cb.rows[0].n)===1,cb.rows); const q=await db.query(`select (select count(*) from clients where user_id='${A}')+(select count(*) from visits where user_id='${A}')+(select count(*) from services where user_id='${A}') as n`); ok("excluir conta apaga tudo",Number(q.rows[0].n)===0,q.rows);}catch(e){ok("excluir conta apaga tudo",false,e.message)}
 console.log("falhas:",bad); process.exit(bad ? 1 : 0);

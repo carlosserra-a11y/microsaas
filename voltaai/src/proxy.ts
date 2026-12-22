@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
     "style-src-attr 'unsafe-inline'", // larguras calculadas da régua
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self'${dev ? " ws:" : ""}`,
+    `connect-src 'self' ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}${dev ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

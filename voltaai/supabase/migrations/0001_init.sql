@@ -1,5 +1,4 @@
--- Preparado para a nuvem. AINDA NÃO APLICADO em um projeto Supabase.
--- As regras de acesso são testadas em um Postgres local: veja docs/seguranca.md.
+-- Banco do VoltaAí na Supabase. As regras de acesso são testadas com: npm run test:banco
 create table public.profiles (
   user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 80),
@@ -39,6 +38,7 @@ create table public.contacts_log (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   client_id uuid not null, date date not null default current_date,
+  unique (user_id, client_id, date),
   foreign key (client_id, user_id) references public.clients (id, user_id) on delete cascade
 );
 -- assinatura: a usuária só lê; quem escreve é o servidor (webhook de pagamento)
@@ -86,7 +86,22 @@ revoke execute on function public.enforce_free_limit() from public, anon, authen
 create trigger free_limit before insert or update on public.clients
   for each row execute function public.enforce_free_limit();
 
+-- Exclusão de conta (LGPD). A parte com privilégio fica fora do esquema exposto na API
+-- e só apaga quem está chamando; o resto dos dados some em cascata.
+create schema private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+create function private.delete_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then raise exception 'sem login' using errcode = '42501'; end if;
+  delete from auth.users where id = (select auth.uid());
+end $$;
+create function public.delete_account() returns void
+language sql security invoker set search_path = '' as $$ select private.delete_account() $$;
+revoke execute on function private.delete_account(), public.delete_account() from public, anon;
+grant execute on function private.delete_account(), public.delete_account() to authenticated;
+
 create index on public.services (user_id);
 create index on public.clients (service_id);
-create index on public.contacts_log (user_id);
 create index on public.contacts_log (client_id);

@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { Regua, stage } from "@/components/Regua";
 import * as c from "@/lib/core";
-import { save, useData, wipe } from "@/lib/store";
+import { deleteAccount, flush, importLocal, load, localData, save, signOut, useStore } from "@/lib/store";
 
 const uid = () => crypto.randomUUID();
 const TABS = ["Chamar hoje", "Clientes", "Sinal Pix", "Mês", "Ajustes"] as const;
@@ -18,20 +19,33 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const br = (iso: string) => iso.split("-").reverse().join("/");
 
 export default function App() {
-  const data = useData();
+  const { phase, data, email, sync, notice } = useStore();
+  const router = useRouter();
+  useEffect(() => { if (phase === "out" || phase === "unconfigured") router.replace("/entrar"); }, [phase, router]);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Chamar hoje");
+  if (phase === "error") return (
+    <div className="mx-auto max-w-md p-6"><p>Não foi possível buscar seus dados. Confira sua internet.</p>
+      <button className="btn mt-4 w-full" onClick={() => void load()}>Tentar de novo</button></div>
+  );
   if (!data) return <p className="p-6">Carregando…</p>;
-  if (!data.profile) return <Onboarding />;
+  const status = (
+    <div role="status" className={sync === "pending" || notice ? "mb-4 border border-wine bg-white p-4" : "sr-only"}>
+      {sync === "pending" ? <>Sem conexão: as últimas alterações ainda não foram salvas. Não feche esta página.
+        <button className="btn-soft mt-3 w-full" onClick={() => void flush()}>Tentar salvar agora</button></> : notice || (sync === "saving" ? "Salvando" : "Tudo salvo")}
+    </div>
+  );
+  if (!data.profile) return <Onboarding status={status} />;
   return (
     <div className="min-h-dvh bg-soft">
       <main className="mx-auto max-w-xl px-4 pb-32 pt-4">
         <header className="mb-6 flex items-center justify-between"><Logo /><span className="border border-line px-3 py-1 text-sm font-medium">Versão de teste</span></header>
+        {status}
         <h1 className="mb-4 text-3xl">{tab === "Chamar hoje" ? `Oi, ${data.profile.name.split(" ")[0]}` : tab}</h1>
         {tab === "Chamar hoje" && <Today data={data} goAdd={() => setTab("Clientes")} />}
         {tab === "Clientes" && <Clients data={data} />}
         {tab === "Sinal Pix" && <Pix data={data} />}
         {tab === "Mês" && <Month data={data} />}
-        {tab === "Ajustes" && <Settings data={data} />}
+        {tab === "Ajustes" && <Settings data={data} email={email} unsaved={sync !== "ok"} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid max-w-xl grid-cols-5">
@@ -48,9 +62,18 @@ export default function App() {
   );
 }
 
-function Onboarding() {
+function Onboarding({ status }: { status: React.ReactNode }) {
+  const [local] = useState(localData);
   return (
     <div className="min-h-dvh bg-soft px-4 py-6">
+      <div className="mx-auto max-w-md">{status}</div>
+      {local && (
+        <div className="card mx-auto mb-8 max-w-md">
+          <h2 className="text-2xl">Encontramos dados neste aparelho</h2>
+          <p className="mt-2 text-muted">{local.clients.length} {local.clients.length === 1 ? "cliente" : "clientes"} de {local.profile!.name}. Se forem seus, leve para a sua conta. Depois de salvos, eles saem deste navegador.</p>
+          <button className="btn mt-4 w-full" onClick={importLocal}>Levar para a minha conta</button>
+        </div>
+      )}
       <form className="mx-auto max-w-md space-y-5" action={(f) => {
         const specialty = str(f, "specialty");
         save((d) => ({ ...d,
@@ -68,7 +91,7 @@ function Onboarding() {
           ))}
         </fieldset>
         <button className="btn w-full text-lg">Continuar</button>
-        <p className="text-sm text-muted">Os dados ficam salvos apenas neste navegador.</p>
+        <p className="text-sm text-muted">Os dados ficam salvos na sua conta, e só você tem acesso pelo app.</p>
       </form>
     </div>
   );
@@ -204,8 +227,8 @@ function Clients({ data }: { data: c.Data }) {
             <span><b>{x.name}</b><br /><span className="text-sm">{br(x.lastVisit)}{x.status === "nao_quer" && " · não quer mensagens"}</span></span>
             <span className="flex gap-2">
               <button className="btn-soft text-sm" onClick={() => save((d) => c.registerVisit(d, x.id, now))}>Atendi hoje</button>
-              <button className="btn-soft text-sm" onClick={() => confirm(`Excluir ${x.name}?`) && save((d) => ({ ...d,
-                clients: d.clients.filter((k) => k.id !== x.id), contacts: d.contacts.filter((k) => k.clientId !== x.id) }))}>Excluir</button>
+              <button className="btn-soft text-sm" onClick={() => confirm(`Excluir ${x.name} e o histórico de atendimentos?`) && save((d) => ({ ...d, clients: d.clients.filter((k) => k.id !== x.id),
+                contacts: d.contacts.filter((k) => k.clientId !== x.id), visits: d.visits.filter((k) => k.clientId !== x.id) }))}>Excluir</button>
             </span>
           </li>
         ))}
@@ -258,7 +281,7 @@ function Month({ data }: { data: c.Data }) {
   );
 }
 
-function Settings({ data }: { data: c.Data }) {
+function Settings({ data, email, unsaved }: { data: c.Data; email: string; unsaved: boolean }) {
   const [note, setNote] = useState("");
   return (
     <div className="space-y-4">
@@ -283,7 +306,14 @@ function Settings({ data }: { data: c.Data }) {
         a.click();
         URL.revokeObjectURL(a.href);
       }}>Exportar meus dados</button>
-      <button className="btn-soft w-full" onClick={() => confirm("Apagar todos os dados deste aparelho? Não dá para desfazer.") && wipe()}>Apagar tudo</button>
+      <div className="card space-y-3">
+        <p className="break-words">Você entrou como <b>{email}</b>.</p>
+        <button className="btn-soft w-full" onClick={() => (!unsaved || confirm("Há alterações que ainda não foram salvas. Sair mesmo assim?")) && void signOut()}>Sair</button>
+        <button className="btn-soft w-full text-wine" onClick={async () => {
+          if (prompt("Isto apaga sua conta e todos os clientes, sem volta. Escreva EXCLUIR para confirmar.")?.trim().toUpperCase() !== "EXCLUIR") return;
+          if (!(await deleteAccount())) setNote("Não foi possível excluir a conta. Tente de novo.");
+        }}>Excluir minha conta</button>
+      </div>
       <Link href="/privacidade" className="block text-center underline">Privacidade</Link>
     </div>
   );

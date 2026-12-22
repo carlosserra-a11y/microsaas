@@ -10,7 +10,7 @@ const faq = [
   ["Preciso trocar de agenda?", "Não. Continue no caderno, no Google ou no app que já usa. Aqui você só registra quando atendeu."],
   ["A mensagem é enviada sozinha?", "Não. O WhatsApp abre com o texto pronto e você decide se envia."],
   ["Vocês recebem o dinheiro do sinal?", "Não. O Pix é gerado com a sua chave e cai direto na sua conta."],
-  ["Onde ficam os dados das clientes?", "Nesta versão de teste, só no seu navegador. Exporte uma cópia em Ajustes: limpar o navegador apaga tudo."],
+  ["Onde ficam os dados das clientes?", "Na sua conta, em um servidor no Brasil. Cada profissional só acessa as próprias clientes, e você pode exportar ou excluir tudo em Ajustes."],
 ];
 
 export default function Home() {
@@ -19,7 +19,7 @@ export default function Home() {
       <header className="border-b border-line">
         <div className={`${wrap} flex items-center justify-between py-5`}>
           <Logo />
-          <Link href="/app" className="btn-soft">Abrir o app</Link>
+          <Link href="/app" className="btn-soft">Entrar</Link>
         </div>
       </header>
       <div className={`${wrap} grid items-center gap-14 py-16 lg:grid-cols-[1.15fr_1fr] lg:py-28`}>
@@ -28,7 +28,7 @@ export default function Home() {
           <p className="mt-7 max-w-md text-lg leading-relaxed text-muted">O VoltaAí avisa quem está na hora da manutenção e deixa a mensagem escrita. Para lash, nail e sobrancelha.</p>
           <div className="mt-10 flex flex-wrap items-center gap-6">
             <Link href="/app" className="btn">Experimentar sem custo</Link>
-            <span className="text-muted">Sem cartão e sem cadastro.</span>
+            <span className="text-muted">Sem cartão. Basta um e-mail.</span>
           </div>
         </div>
         <Demo />

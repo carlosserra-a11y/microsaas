@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as c from "../src/lib/core.ts";
+import { diff } from "../src/lib/cloud.ts";
 
 const s = { id: "s", name: "Cílios", intervalDays: 18, price: 100 };
 const client = (lastVisit: string, extra = {}) =>
@@ -78,6 +79,17 @@ test("pix recusa chave e valor errados", () => {
   assert.equal(c.pixKey("Ana.b@example.com", "email"), "ana.b@example.com");
   for (const amount of [0, 0.001, -1, NaN, Infinity, 1e9])
     assert.equal(c.pixPayload({ key: "11999998888", type: "telefone", name: "a", city: "b", amount }), null);
+});
+test("nuvem envia só o que mudou, na ordem certa", () => {
+  const empty = c.sanitizeData({});
+  const a = c.sanitizeData({ profile: { name: "Ju" }, services: [s], clients: [client("2026-12-01")], visits: [], contacts: [] });
+  assert.deepEqual(diff(empty, a).map((x) => x.op), ["profile", "insert", "insert"]);
+  assert.deepEqual(diff(a, c.sanitizeData(a)), []);
+  const visited = diff(a, c.registerVisit(a, "1", now));
+  assert.deepEqual(visited.map((x) => [x.op, "table" in x && x.table]), [["update", "clients"], ["insert", "visits"]]);
+  const twice = { ...a, contacts: [{ clientId: "1", date: now }, { clientId: "1", date: now }, { clientId: "sumiu", date: now }] };
+  assert.equal((diff(a, twice)[0] as { rows: unknown[] }).rows.length, 1);
+  assert.deepEqual(diff(twice, { ...a, clients: [] }), [{ op: "delete", table: "clients", ids: ["1"] }]);
 });
 test("csv", () => {
   const r = c.parseCsv("nome;telefone;data\nBia;11988887777;01/12/2026\nRuim;1;x\nFutura;11988887777;01/01/2030", now);
