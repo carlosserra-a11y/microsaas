@@ -8,8 +8,9 @@ import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
 const COPY = {
-  entrar: { title: "Entre na sua conta", button: "Entrar" },
-  criar: { title: "Crie sua conta", button: "Criar conta" },
+  link: { title: "Entre com seu e-mail", button: "Receber link de acesso" },
+  entrar: { title: "Entre com senha", button: "Entrar" },
+  criar: { title: "Crie uma conta com senha", button: "Criar conta" },
   senha: { title: "Recupere sua senha", button: "Enviar link" },
 };
 type Mode = keyof typeof COPY;
@@ -17,15 +18,14 @@ type Mode = keyof typeof COPY;
 export default function SignIn() {
   const { phase } = useStore();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("entrar");
+  const [mode, setMode] = useState<Mode>("link");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (phase === "ready" || phase === "error") router.replace("/app"); }, [phase, router]);
   useEffect(() => {
     if (phase !== "out") return;
     const q = new URLSearchParams(location.search + "&" + location.hash.slice(1));
-    if (q.has("error")) setNote("Este link venceu ou já foi usado. Entre com sua senha ou peça outro.");
-    else if (q.has("code")) setNote("E-mail confirmado. Entre com sua senha.");
+    if (q.has("error")) setNote("Este link venceu ou já foi usado. Peça outro.");
   }, [phase]);
 
   async function submit(f: FormData) {
@@ -36,15 +36,18 @@ export default function SignIn() {
     setBusy(true);
     setNote("");
     try {
-      if (mode === "entrar") {
+      if (mode === "link") {
+        const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/entrar` } });
+        setNote(error ? authMessage(error.code) : "Enviamos um link para o seu e-mail. Toque nele para entrar. Ele vale por 1 hora e só funciona uma vez.");
+      } else if (mode === "entrar") {
         const { error } = await db.auth.signInWithPassword({ email, password });
         if (error) setNote(authMessage(error.code));
       } else if (mode === "criar") {
         const { error } = await db.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/entrar` } });
-        setNote(error ? authMessage(error.code) : "Enviamos um link para o seu e-mail. Abra neste mesmo navegador para confirmar a conta.");
+        setNote(error ? authMessage(error.code) : "Enviamos um link para o seu e-mail. Toque nele para confirmar a conta.");
       } else {
         const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/nova-senha` });
-        setNote(error ? authMessage(error.code) : "Se houver uma conta com este e-mail, o link chega em instantes. Abra neste mesmo navegador.");
+        setNote(error ? authMessage(error.code) : "Se houver uma conta com este e-mail, o link chega em instantes.");
       }
     } catch { setNote(authMessage()); }
     setBusy(false);
@@ -59,7 +62,8 @@ export default function SignIn() {
         {phase === "unconfigured" ? <p className="card mt-6">O login ainda não foi configurado nesta instalação.</p> : (
           <form key={mode} className="card mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}>
             <label className="block font-medium">E-mail<input name="email" type="email" required maxLength={254} autoComplete="email" className="field" /></label>
-            {mode !== "senha" && (
+            {mode === "link" && <p className="text-muted">Sem senha. Se for seu primeiro acesso, a conta é criada pelo mesmo link.</p>}
+            {(mode === "entrar" || mode === "criar") && (
               <label className="block font-medium">Senha
                 <input name="password" type="password" required minLength={mode === "criar" ? MIN_PASSWORD : undefined} maxLength={72}
                   autoComplete={mode === "criar" ? "new-password" : "current-password"} className="field" />
@@ -71,8 +75,9 @@ export default function SignIn() {
           </form>
         )}
         <div className="mt-6 grid gap-2">
-          {mode !== "entrar" && <button className="btn-soft" onClick={() => go("entrar")}>Já tenho conta</button>}
-          {mode !== "criar" && <button className="btn-soft" onClick={() => go("criar")}>Criar conta</button>}
+          {mode !== "link" && <button className="btn-soft" onClick={() => go("link")}>Entrar só com o e-mail</button>}
+          {mode !== "entrar" && <button className="btn-soft" onClick={() => go("entrar")}>Entrar com senha</button>}
+          {mode === "entrar" && <button className="btn-soft" onClick={() => go("criar")}>Criar conta</button>}
           {mode === "entrar" && <button className="min-h-11 underline" onClick={() => go("senha")}>Esqueci minha senha</button>}
         </div>
         <p className="mt-6 text-center text-sm text-muted">Veja como cuidamos dos dados em <Link href="/privacidade" className="underline">Privacidade</Link>.</p>

@@ -9,7 +9,7 @@
 Antes de rodar, copie `.env.example` para `.env.local` e preencha com os dados do projeto Supabase. Sem isso, o login não funciona.
 
 ## Pronto
-Login por e-mail e senha, recuperação de senha, dados na nuvem e exclusão de conta (Supabase, São Paulo).
+Login por link no e-mail (ou com senha), recuperação de senha, dados na nuvem e exclusão de conta (Supabase, São Paulo).
 Landing, app (clientes, chamar hoje, WhatsApp, atendimento, sinal Pix, mês, ajustes, CSV, exportar/apagar), calculadoras, rascunho de privacidade, PWA (manifesto e ícone).
 
 ## Falta

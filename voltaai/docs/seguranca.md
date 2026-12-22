@@ -5,7 +5,7 @@ Revisão de 21/12/2026. Nenhum sistema é 100% seguro; esta lista diz o que est�
 ## Protegido e testado
 - **Código injetado:** CSP com código novo a cada acesso (`src/proxy.ts`). Também impede o envio de dados por script a outros sites e a abertura do app dentro de outra página.
 - **Dados salvos:** `sanitizeData` valida tudo ao ler e ao gravar. Os dados das clientes ficam na conta, não no navegador.
-- **Login:** e-mail confirmado, login anônimo desligado e mensagens que não revelam se um e-mail tem conta. Trocar a senha derruba os outros aparelhos.
+- **Login:** e-mail confirmado, login anônimo desligado e mensagens que não revelam se um e-mail tem conta. Trocar a senha derruba os outros aparelhos. O link de acesso vale 1 hora e uma única vez; quem abre o e-mail da pessoa entra na conta dela.
 - **Pix:** confere os dígitos de CPF e CNPJ, o formato da chave e o valor. Não confere se a chave pertence à pessoa certa.
 - **Banco (`npm run test:banco`):** cada conta só acessa o que é seu, ninguém se dá assinatura e o limite grátis vale na API. Testado em Postgres local e no projeto real (21/12/2026). O Security Advisor não apontou problemas.
 - **Dependências:** versões travadas, `npm audit` e assinaturas conferidas.

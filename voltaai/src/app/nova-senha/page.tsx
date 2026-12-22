@@ -17,7 +17,7 @@ export default function NewPassword() {
         <Logo />
         <h1 className="mt-10 text-4xl leading-none">Escolha uma nova senha</h1>
         {phase === "loading" ? <p className="mt-6">Carregando…</p> : !email ? (
-          <div className="card mt-6"><p>Este link venceu ou foi aberto em outro navegador. Peça um novo.</p>
+          <div className="card mt-6"><p>Este link venceu ou já foi usado. Peça um novo.</p>
             <Link href="/entrar" className="btn mt-4 w-full">Voltar para a entrada</Link></div>
         ) : (
           <form className="card mt-6 space-y-4" onSubmit={async (e) => {
