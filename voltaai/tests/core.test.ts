@@ -43,6 +43,42 @@ test("pix", () => {
   assert.equal(c.crc16(p.slice(0, -4)), p.slice(-4));
   assert.equal(c.pixPayload({ key: "x", type: "email", name: "a", city: "b", amount: 1 }), null);
 });
+test("dados salvos adulterados não quebram o app", () => {
+  for (const bad of [null, 1, "x", [], { clients: "x", services: 3, visits: [null], profile: [] }])
+    assert.deepEqual(c.sanitizeData(bad), { services: [], clients: [], visits: [], contacts: [] });
+  const d = c.sanitizeData({
+    profile: { name: "Ju\u202Elia\u0000", pixType: "hack", message: "a\nb" },
+    clients: [client("2026-12-01"), client("2026-99-99"), client("2026-12-01", { phone: "javascript:alert(1)" }),
+      client("2026-12-01", { value: 1e999, status: "x", name: "a".repeat(500), extra: 1 })],
+  });
+  assert.equal(d.profile!.name, "Julia");
+  assert.equal(d.profile!.pixType, "telefone");
+  assert.equal(d.profile!.message, "a\nb");
+  assert.equal(d.clients.length, 2);
+  assert.equal(d.clients[1].name.length, c.MAX.name);
+  assert.equal(d.clients[1].value, 0);
+  assert.equal(d.clients[1].status, undefined);
+  assert.ok(!("extra" in d.clients[1]));
+  assert.deepEqual(c.sanitizeData(JSON.parse(JSON.stringify(d))), d); // salvar e reabrir não muda nada
+});
+test("mensagem e link não aceitam injeção", () => {
+  assert.equal(c.fillMessage("Oi {nome}, {servico}", "$& x", "{nome}"), "Oi $&, {nome}");
+  const u = new URL(c.waLink("5511999998888", "a&phone=1#x"));
+  assert.equal(u.host + u.pathname, "wa.me/5511999998888");
+  assert.equal([...u.searchParams].length, 1);
+});
+test("pix recusa chave e valor errados", () => {
+  assert.equal(c.pixKey("529.982.247-25", "cpf"), "52998224725");
+  assert.equal(c.pixKey("529.982.247-26", "cpf"), null);
+  assert.equal(c.pixKey("111.111.111-11", "cpf"), null);
+  assert.equal(c.pixKey("11.222.333/0001-81", "cpf"), "11222333000181");
+  assert.equal(c.pixKey("11.222.333/0001-82", "cpf"), null);
+  assert.equal(c.pixKey("-".repeat(36), "aleatoria"), null);
+  assert.equal(c.pixKey("ana@exámple.com", "email"), null);
+  assert.equal(c.pixKey("Ana.b@example.com", "email"), "ana.b@example.com");
+  for (const amount of [0, 0.001, -1, NaN, Infinity, 1e9])
+    assert.equal(c.pixPayload({ key: "11999998888", type: "telefone", name: "a", city: "b", amount }), null);
+});
 test("csv", () => {
   const r = c.parseCsv("nome;telefone;data\nBia;11988887777;01/12/2026\nRuim;1;x\nFutura;11988887777;01/01/2030", now);
   assert.deepEqual(r.rows, [{ name: "Bia", phone: "5511988887777", lastVisit: "2026-12-01" }]);

@@ -59,7 +59,7 @@ function Onboarding() {
       }}>
         <Logo />
         <h1 className="pt-4 text-4xl leading-none">Vamos montar sua lista de retorno</h1>
-        <label className="block font-medium">Seu nome<input name="name" required className="field" autoComplete="name" /></label>
+        <label className="block font-medium">Seu nome<input name="name" required maxLength={c.MAX.name} className="field" autoComplete="name" /></label>
         <fieldset><legend className="font-medium">O que você faz</legend>
           {Object.keys(c.PRESETS).map((k, i) => (
             <label key={k} className="mt-2 flex min-h-14 items-center gap-3 rounded-sm border border-line bg-white px-4 font-medium has-checked:border-forest has-checked:bg-soft">
@@ -169,17 +169,18 @@ function Clients({ data }: { data: c.Data }) {
         if (!phone) return setNote("Confira o WhatsApp: DDD + número.");
         if (room <= 0) return setNote("Você chegou ao limite do plano grátis.");
         if (data.clients.some((x) => x.phone === phone)) return setNote("Esse número já está cadastrado.");
+        const name = c.clean(str(f, "name"), c.MAX.name), lastVisit = str(f, "date");
+        if (!name || !c.isDate(lastVisit) || lastVisit > now) return setNote("Confira o nome e a data.");
         const serviceId = str(f, "service");
-        save((d) => ({ ...d, clients: [...d.clients, { id: uid(), name: str(f, "name"), phone, serviceId,
-          lastVisit: str(f, "date"), value: Number(str(f, "value")) || 0 }] }));
+        save((d) => ({ ...d, clients: [...d.clients, { id: uid(), name, phone, serviceId, lastVisit, value: c.money(str(f, "value")) }] }));
         setNote("Cliente salva.");
       }}>
-        <label className="block">Nome<input name="name" required className="field" /></label>
-        <label className="block">WhatsApp com DDD<input name="phone" required inputMode="tel" className="field" /></label>
+        <label className="block">Nome<input name="name" required maxLength={c.MAX.name} className="field" /></label>
+        <label className="block">WhatsApp com DDD<input name="phone" required maxLength={30} inputMode="tel" className="field" /></label>
         <label className="block">Serviço<select name="service" className="field">{data.services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">Último atendimento<input name="date" type="date" required defaultValue={now} max={now} className="field" /></label>
-          <label className="block">Valor (R$)<input name="value" type="number" min="0" step="0.01" className="field" /></label>
+          <label className="block">Valor (R$)<input name="value" type="number" min="0" max={c.MAX.value} step="0.01" className="field" /></label>
         </div>
         <button className="btn w-full">Salvar cliente</button>
       </form>
@@ -188,6 +189,7 @@ function Clients({ data }: { data: c.Data }) {
         <input type="file" accept=".csv,text/csv" className="mt-2 block w-full text-sm" onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
+          if (file.size > c.MAX.csvBytes) { e.target.value = ""; return setNote("Arquivo grande demais. O limite é 1 MB."); }
           const { rows, invalid } = c.parseCsv(await file.text(), now);
           const seen = new Set(data.clients.map((x) => x.phone));
           const fresh = rows.filter((r) => !seen.has(r.phone) && !!seen.add(r.phone)).slice(0, Math.max(room, 0));
@@ -228,9 +230,9 @@ function Pix({ data }: { data: c.Data }) {
       }}>
         <label className="block">Tipo de chave<select name="type" defaultValue={p.pixType} className="field">
           <option value="telefone">Telefone</option><option value="cpf">CPF ou CNPJ</option><option value="email">E-mail</option><option value="aleatoria">Aleatória</option></select></label>
-        <label className="block">Sua chave Pix<input name="key" required defaultValue={p.pixKey} className="field" /></label>
-        <label className="block">Sua cidade<input name="city" required defaultValue={p.city} className="field" /></label>
-        <label className="block">Valor do sinal (R$)<input name="amount" type="number" min="1" step="0.01" required className="field" /></label>
+        <label className="block">Sua chave Pix<input name="key" required maxLength={c.MAX.pixKey} autoComplete="off" defaultValue={p.pixKey} className="field" /></label>
+        <label className="block">Sua cidade<input name="city" required maxLength={c.MAX.city} defaultValue={p.city} className="field" /></label>
+        <label className="block">Valor do sinal (R$)<input name="amount" type="number" min="1" max={c.MAX.value} step="0.01" required className="field" /></label>
         <button className="btn w-full">Gerar Pix</button>
       </form>
       <p role="status">{note}</p>
@@ -270,7 +272,7 @@ function Settings({ data }: { data: c.Data }) {
             <input name={"i" + s.id} type="number" min="1" max="365" defaultValue={s.intervalDays} className="field" /></label>
         ))}
         <label className="block">Mensagem (use {"{nome}"} e {"{servico}"})
-          <textarea name="message" rows={4} defaultValue={data.profile!.message} className="field py-2" /></label>
+          <textarea name="message" rows={4} maxLength={c.MAX.message} defaultValue={data.profile!.message} className="field py-2" /></label>
         <button className="btn w-full">Salvar</button>
       </form>
       <p role="status">{note}</p>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Libre_Caslon_Display, Libre_Franklin } from "next/font/google";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#1f3b2d" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection(); // página gerada a cada acesso, para receber o código da CSP (src/proxy.ts)
   return (<html lang="pt-BR" className={`${display.variable} ${body.variable}`}><body className="font-sans antialiased">{children}</body></html>);
 }

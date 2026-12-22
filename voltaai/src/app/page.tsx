@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Demo } from "@/components/Demo";
 import { Logo } from "@/components/Logo";
 
-const whats = process.env.NEXT_PUBLIC_WHATSAPP;
+const whats = process.env.NEXT_PUBLIC_WHATSAPP?.replace(/\D/g, "");
 const join = whats ? `https://wa.me/${whats}?text=${encodeURIComponent("Oi! Quero ser fundadora do VoltaAí.")}` : null;
 const wrap = "mx-auto max-w-6xl px-5";
 
