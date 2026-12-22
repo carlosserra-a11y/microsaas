@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1b231e;
+  --color-muted: #62655d;
+  --color-forest: #1f3b2d;
+  --color-forest-dark: #13281e;
+  --color-paper: #fbfaf7;
+  --color-soft: #f2f0e9;
+  --color-line: #dcd8cc;
+  --color-brass: #a8894f;
+  --color-sage: #6f8a75;
+  --color-wine: #6e2b32;
+  --font-sans: var(--font-franklin), system-ui, sans-serif;
+  --font-display: var(--font-caslon), Georgia, serif;
+}
+body { background: var(--color-paper); color: var(--color-ink); }
+h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 400; font-synthesis: none; letter-spacing: -0.01em; text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--color-brass); outline-offset: 3px; }
+.on-forest :focus-visible { outline-color: var(--color-paper); }
+
+@layer components {
+  .btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-sm bg-forest px-7 font-medium text-paper transition-colors hover:bg-forest-dark; }
+  .btn-soft { @apply inline-flex min-h-11 items-center justify-center rounded-sm border border-line px-4 font-medium transition-colors hover:border-forest; }
+  .field { @apply mt-2 block min-h-12 w-full rounded-sm border border-line bg-white px-4 text-base font-normal text-ink; }
+  .card { @apply rounded-sm border border-line bg-white p-6; }
+  .h2 { @apply text-4xl leading-[1.1] sm:text-5xl; }
+}
+input[type="range"] { accent-color: var(--color-forest); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

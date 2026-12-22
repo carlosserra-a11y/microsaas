@@ -1,0 +1,4 @@
+{
+ "version":"0.0.1",
+ "configurations":[{"name":"voltaai","runtimeExecutable":"npm","runtimeArgs":["--prefix","voltaai","run","dev"],"port":3000}]
+}
